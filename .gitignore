@@ -1,0 +1,14 @@
+.venv/
+.runtime/
+.cache/
+models/
+assets/fonts/
+projects/
+downloads/
+tests/artifacts/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.log
