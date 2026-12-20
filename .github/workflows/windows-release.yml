@@ -1,0 +1,45 @@
+name: Windows installer release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified Inno Setup compiler
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force .runtime/build-tools | Out-Null
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile .runtime/build-tools/inno-setup.exe
+          $signature = Get-AuthenticodeSignature .runtime/build-tools/inno-setup.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Pyrsys B.V.') { throw 'Unexpected compiler signature.' }
+          $compilerDir = Join-Path $PWD '.runtime\build-tools\inno'
+          $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /NOICONS /DIR="' + $compilerDir + '"'
+          $process = Start-Process .runtime/build-tools/inno-setup.exe -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Compiler installation failed.' }
+      - name: Build installer and checksum
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: ./tools/build_installer.ps1 -Version $env:RELEASE_TAG.TrimStart('v')
+      - name: Publish Windows installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Get-ChildItem dist/Dub-Setup-*-windows-x64.exe | Select-Object -First 1
+          gh release view $env:RELEASE_TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG $installer.FullName dist/SHA256SUMS.txt --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Asset upload failed.' }
+            gh release edit $env:RELEASE_TAG --draft=false --latest --notes-file installer/release-notes.md
+          } else {
+            gh release create $env:RELEASE_TAG $installer.FullName dist/SHA256SUMS.txt --verify-tag --latest --title "Dub $env:RELEASE_TAG - Windows installer" --notes-file installer/release-notes.md
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed.' }
