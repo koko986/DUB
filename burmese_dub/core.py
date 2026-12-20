@@ -13,6 +13,9 @@ import wave
 from dataclasses import dataclass
 
 ROOT = Path(__file__).resolve().parent.parent
+_private_tools = [ROOT / '.runtime' / 'tools' / 'ffmpeg-9.0.2-essentials_build' / 'bin',
+                  ROOT / '.runtime' / 'tools' / 'node-v24.18.0-win-x64']
+os.environ['PATH'] = os.pathsep.join([*(str(p) for p in _private_tools if p.is_dir()), os.environ.get('PATH', '')])
 VOICES = ('shoon', 'thazin', 'ko-banyar', 'htet-myat')
 REVISION = '3bb67349a64aa700c48964687f02c69635d4eeb9'
 MODEL = ROOT / 'models' / 'nara-mini-v1' / REVISION

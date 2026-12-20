@@ -4,12 +4,17 @@ Local Windows desktop app for Burmese voiceover, subtitle rendering, and caption
 
 ## Download the desktop app
 
-1. [Download Dub from GitHub](https://github.com/koko986/DUB/archive/refs/heads/main.zip) and extract the complete ZIP to a writable folder.
-2. Install [FFmpeg](https://ffmpeg.org/download.html) (both `ffmpeg` and `ffprobe` on PATH) and [Node.js LTS](https://nodejs.org/). Reopen your terminal or installer after installation.
-3. Double-click **Install-Dub.cmd**. It installs the isolated Python runtime, desktop dependencies, all four Nara voices, and Demucs background separation. Initial setup needs internet and several GB of disk space.
-4. After setup, double-click **Dub.exe** to launch the app. Keep the entire extracted folder together.
+1. [Download the Windows installer from GitHub Releases](https://github.com/koko986/DUB/releases/latest).
+2. Run **Dub-Setup-0.1.0-windows-x64.exe** and click **Install**. Python, FFmpeg, Node.js, all four voices and CPU background separation are installed automatically. No administrator account or separate runtime setup is needed.
+3. Open **Dub** from the desktop or Start menu. Initial setup requires internet and at least 6 GB free disk space. Routine dubbing works offline afterward.
 
-The included EXE is a small, unsigned launcher, not a standalone bundle containing Python or models. The source code and launcher build script are included. Model weights and their license notices are downloaded from their pinned upstream release during setup. Personal projects, media, credentials, and downloaded models are excluded from this repository. First-run setup on a clean Windows installation has not been independently verified.
+The setup EXE is an **online installer** for Windows 10/11 x64. It downloads pinned dependencies into `%LOCALAPPDATA%\Programs\Dub`, verifies the FFmpeg and Node.js archives, and leaves system PATH unchanged. It is currently unsigned; Windows may show an unknown-publisher warning. Source and model license notices remain available. Projects and downloaded videos are preserved by uninstall. Installation details are in `.cache\install.log` inside the app folder; rerunning setup or **Repair Dub setup** retries an interrupted installation.
+
+For a source checkout instead, download the repository ZIP, extract it, and run **Install-Dub.cmd**. It now installs the same prerequisites automatically. The root **Dub.exe** is only the launcher; the separate **Dub-Setup** release EXE is the installer.
+
+Installation was tested in an isolated folder with system Python, FFmpeg and Node.js removed from PATH, followed by actual synthesis with all four voices, a subtitle/blur video render, CPU background separation and desktop startup. This is not a clean virtual-machine certification.
+
+Maintainers can rebuild with `./tools/build_installer.ps1 -Version 0.1.0 -Compiler 'path/to/ISCC.exe'` using Inno Setup 6.7.4. The EXE and SHA256SUMS.txt are written to `dist/`. `tools/publish_release.ps1` uploads a draft using the existing Git credential; `-Publish` publishes it after uploading. Model weights, runtime downloads and installer binaries are excluded from Git source history; installers belong in Releases.
 
 **Double-click `Dub.exe` to open the native Windows desktop app.** Keep it in this folder beside `.venv`, `models`, and the application files. The launcher uses the installed local runtime; it is not a standalone installer.
 
@@ -40,7 +45,7 @@ Downloads use [yt-dlp](https://github.com/yt-dlp/yt-dlp), FFmpeg, and the local 
 
 Channels, playlist-only links, and ongoing/upcoming live streams are not imported. Dub does not automatically use browser cookies or accounts. If YouTube makes a video unavailable or requires sign-in, the error appears in **Details** and you can browse a local copy instead. Translated subtitles still come from your supplied SRT.
 
-The downloader is installed by `setup -Desktop`. A supported JavaScript runtime such as Node.js must be on PATH for full YouTube support (install Node.js separately on a new computer). If a later YouTube change breaks downloads, update the downloader with:
+The downloader and a private Node.js runtime are installed by `setup -Desktop`. If a later YouTube change breaks downloads, update the downloader with:
 
 ```powershell
 .\.runtime\uv.exe pip install --python .venv\Scripts\python.exe --upgrade "yt-dlp[default]"

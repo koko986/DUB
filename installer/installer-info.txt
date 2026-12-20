@@ -1,0 +1,9 @@
+Dub - Local Burmese Voiceover and Subtitles
+
+Click Next, then Install. Setup downloads and installs Python, FFmpeg, Node.js, all four Nara voices and CPU background separation automatically. No separate runtime installation or administrator account is required.
+
+Windows 10/11 x64, internet access and at least 6 GB of free disk space are required. The first setup can take several minutes depending on your connection. After setup, dubbing works offline; YouTube import still needs internet.
+
+Dub installs private tools in your user profile and does not change your system PATH. Projects and downloaded videos are preserved when you uninstall.
+
+Third-party components retain their upstream licenses. See installer/THIRD-PARTY.md and the downloaded component license files. This installer is unsigned.

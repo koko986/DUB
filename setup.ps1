@@ -1,10 +1,19 @@
 param(
     [ValidateSet('shoon','thazin','ko-banyar','htet-myat')][string[]]$Voices = @('shoon'),
     [switch]$Separation,
-    [switch]$Desktop
+    [switch]$Desktop,
+    [switch]$CpuSeparation
 )
 $ErrorActionPreference = 'Stop'
+# A launch from PowerShell 7 can inherit its module path into Windows PowerShell.
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    $env:PSModulePath = "$PSHOME\Modules;$env:ProgramFiles\WindowsPowerShell\Modules"
+}
 $root = $PSScriptRoot
+if ($Desktop) {
+    & (Join-Path $root 'installer\windows-deps.ps1')
+    if (!$?) { throw 'Private video tool installation failed.' }
+}
 $env:UV_PYTHON_INSTALL_DIR = Join-Path $root '.runtime\python'
 $env:UV_PYTHON_BIN_DIR = Join-Path $root '.runtime\bin'
 $env:UV_NATIVE_TLS = 'true'
@@ -38,7 +47,8 @@ if (!(Test-Path -LiteralPath $python)) {
 & $uv pip install --python $python -r (Join-Path $root 'requirements.txt')
 if ($LASTEXITCODE -ne 0) { throw 'TTS dependency installation failed.' }
 if ($Separation) {
-    & $uv pip install --python $python 'torch==2.5.1' 'torchaudio==2.5.1' --index-url https://download.pytorch.org/whl/cu121
+    $torchIndex = if ($CpuSeparation) { 'https://download.pytorch.org/whl/cpu' } else { 'https://download.pytorch.org/whl/cu121' }
+    & $uv pip install --python $python 'torch==2.5.1' 'torchaudio==2.5.1' --index-url $torchIndex
     if ($LASTEXITCODE -ne 0) { throw 'PyTorch installation failed.' }
     & $uv pip install --python $python 'demucs==4.0.1' 'soundfile==0.13.1'
     if ($LASTEXITCODE -ne 0) { throw 'Demucs installation failed.' }
@@ -54,7 +64,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Dependency checks failed.' }
 if ($Desktop) {
     & $uv pip install --python $python -r (Join-Path $root 'requirements-desktop.txt')
     if ($LASTEXITCODE -ne 0) { throw 'Desktop dependency installation failed.' }
-    & $python (Join-Path $root 'tools\build_desktop.py')
-    if ($LASTEXITCODE -ne 0) { throw 'Desktop launcher build failed.' }
+    if (!(Test-Path -LiteralPath (Join-Path $root 'Dub.exe'))) {
+        & $python (Join-Path $root 'tools\build_desktop.py')
+        if ($LASTEXITCODE -ne 0) { throw 'Desktop launcher build failed.' }
+    }
 }
 exit $LASTEXITCODE
