@@ -18,18 +18,26 @@ $headers = @{ Authorization = ('Bearer ' + $credentials['password']); Accept = '
 $api = 'https://api.github.com/repos/koko986/DUB'
 function Request-GitHub {
     param([string]$Uri, [string]$Method = 'GET', [string]$Body = '', [string]$File = '')
-    $params = @{ Uri=$Uri; Method=$Method; Headers=$headers; TimeoutSec=120 }
-    if ($Body) { $params.Body=$Body; $params.ContentType='application/json; charset=utf-8' }
-    if ($File) { $params.InFile=$File; $params.ContentType='application/octet-stream' }
-    # Retrying reads is safe. Writes are reconciled on the next invocation.
-    $tries = if ($Method -eq 'GET') { 3 } else { 1 }
-    for ($i=1; $i -le $tries; $i++) {
-        try { return Invoke-RestMethod @params }
-        catch {
-            if ($i -eq $tries -or ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -lt 500)) { throw }
-            Start-Sleep -Seconds 2
-        }
+    $cache = Join-Path $root '.cache'
+    New-Item -ItemType Directory -Force $cache | Out-Null
+    $response = Join-Path $cache 'release-response.json'
+    $requestBody = Join-Path $cache 'release-request.json'
+    $curlArgs = @('--config','-','--ipv4','--http1.1','--silent','--show-error','--fail-with-body',
+        '--connect-timeout','25','--max-time','120','--request',$Method,'--output',$response,$Uri)
+    if ($Method -eq 'GET') { $curlArgs += @('--retry','2','--retry-delay','2','--retry-all-errors') }
+    if ($Body) {
+        [IO.File]::WriteAllText($requestBody, $Body, (New-Object Text.UTF8Encoding($false)))
+        $curlArgs += @('--header','Content-Type: application/json','--data-binary',"@$requestBody")
     }
+    if ($File) { $curlArgs += @('--header','Content-Type: application/octet-stream','--data-binary',"@$File") }
+    # Send authentication through stdin, never through a file or process arguments.
+    $config = 'header = "Authorization: ' + $headers.Authorization + '"' + "`n" +
+        'header = "Accept: application/vnd.github+json"' + "`n" + 'user-agent = "Dub-release-builder"'
+    Write-Host "GitHub $Method $Uri"
+    $config | & (Join-Path $env:SystemRoot 'System32\curl.exe') @curlArgs
+    if ($LASTEXITCODE -ne 0) { throw "GitHub $Method request failed. Retry this command to reconcile the draft." }
+    $content = Get-Content -LiteralPath $response -Raw
+    if ($content.Trim()) { return ($content | ConvertFrom-Json) }
 }
 $releases = @(Request-GitHub "$api/releases")
 $release = $releases | Where-Object { $_.tag_name -eq "v$Version" } | Select-Object -First 1
